@@ -114,6 +114,14 @@ typedef struct cregex_program_instr {
 
 typedef struct {
     int ninstructions;
+    /* Number of entries in a 'matches' array that this program can ever
+     * write to (2 * number of capture groups, including the implicit
+     * whole-match capture). Any index beyond this is never touched by
+     * REGEX_PROGRAM_OPCODE_SAVE, so the VM only needs to propagate that
+     * many slots between threads instead of the full caller-requested
+     * 'nmatches'.
+     */
+    int nsaves;
     cregex_program_instr_t instructions[];
 } cregex_program_t;
 

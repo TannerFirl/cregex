@@ -280,6 +280,11 @@ static cregex_program_t *compile_node_with_program(const cregex_node_t *root,
     /* set total number of instructions */
     program->ninstructions = context->pc - program->instructions;
 
+    /* record how many 'matches' slots this program can ever write to, so
+     * the VM doesn't need to propagate more than that between threads
+     */
+    program->nsaves = context->ncaptures * 2;
+
     return program;
 }
 

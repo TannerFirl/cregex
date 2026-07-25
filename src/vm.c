@@ -5,6 +5,19 @@
 
 #define REGEX_VM_MAX_MATCHES 20
 
+/* Number of 'matches' slots that actually need to be copied between
+ * threads: never more than the caller-requested 'nmatches', never more
+ * than the fixed per-thread buffer size, and never more than the number
+ * of slots the program's SAVE instructions can actually write to (indices
+ * beyond that are never modified, so propagating them on every thread
+ * transition is wasted work).
+ */
+static inline int vm_matches_size(const cregex_program_t *program, int nmatches)
+{
+    int n = (nmatches <= REGEX_VM_MAX_MATCHES) ? nmatches : REGEX_VM_MAX_MATCHES;
+    return (n <= program->nsaves) ? n : program->nsaves;
+}
+
 /* The VM executes one or more threads, each running a regular expression
  * program, which is just a list of regular expression instructions. Each
  * thread maintains two registers while it runs: a program counter (PC) and
@@ -59,9 +72,7 @@ static void vm_add_thread(vm_thread_list *list,
     case REGEX_PROGRAM_OPCODE_CHARACTER_CLASS_NEGATED:
         list->threads[list->nthreads].pc = pc;
         memcpy(list->threads[list->nthreads].matches, matches,
-               sizeof(matches[0]) * ((nmatches <= REGEX_VM_MAX_MATCHES)
-                                         ? nmatches
-                                         : REGEX_VM_MAX_MATCHES));
+               sizeof(matches[0]) * vm_matches_size(program, nmatches));
         ++list->nthreads;
         break;
 
@@ -146,9 +157,7 @@ static int vm_run_with_threads(const cregex_program_t *program,
                 matched = 1;
                 current->nthreads = 0;
                 memcpy(matches, thread->matches,
-                       sizeof(matches[0]) * ((nmatches <= REGEX_VM_MAX_MATCHES)
-                                                 ? nmatches
-                                                 : REGEX_VM_MAX_MATCHES));
+                       sizeof(matches[0]) * vm_matches_size(program, nmatches));
                 continue;
 
             /* Characters */
